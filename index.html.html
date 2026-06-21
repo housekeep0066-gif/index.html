@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Earn Trading | Admin Panel + Binary & Aviator</title>
+    <!-- Firebase v9 Compat -->
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-database-compat.js"></script>
+    <!-- TradingView Charting Library -->
+    <script src="https://s3.tradingview.com/tv.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <meta name="google-site-verification" content="cxOaXt9nUWCswHGO3jNRUr-nKaGu2BHR9vurbrPy-Ao" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 30%, #0a120a, #020502);
+            overflow: hidden;
+        }
+
+        /* ROOT VARIABLES */
+        :root {
+            --bg-deep: #050a05;
+            --card-bg: #0c120c;
+            --accent: #00ff88;
+            --accent-glow: rgba(0, 255, 136, 0.25);
+            --border-dim: #1e2a1e;
+            --text-light: #e2f0e2;
+            --text-muted: #8aa88a;
+            --up: #0ecb81;
+            --down: #f6465d;
+            --admin-gold: #ffd966;
+        }
+
+        /* Header */
+        .top-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 68px;
+            background: var(--card-bg);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border-dim);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 110;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .logo-wrap { display: flex; align-items: center; gap: 12px; }
+        .earn-badge {
+            background: linear-gradient(135deg, #00ff88, #009955);
+            width: 42px; height: 42px;
+            border-radius: 30% 70% 70% 30% / 30% 45% 55% 70%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 22px; color: #020a02;
+        }
+        .logo-text { font-weight: 800; font-size: 24px; background: linear-gradient(120deg, #ffffff, #00ff88); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .balance-pill { background: #071007; padding: 8px 20px; border-radius: 60px; border: 1px solid var(--border-dim); font-weight: 700; color: #00ff88; }
+        .user-pill { display: flex; align-items: center; gap: 12px; background: #071007; padding: 5px 16px 5px 8px; border-radius: 60px; border: 1px solid var(--border-dim); cursor: pointer; }
+        .avatar-img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #00ff88; }
+        .menu-icon { font-size: 28px; color: #00ff88; cursor: pointer; }
+
+        /* Game Tabs */
+        .game-tabs {
+            position: fixed; top: 68px; left: 0; right: 0;
+            background: #0a0f0aee; backdrop-filter: blur(12px);
+            display: flex; gap: 12px; padding: 12px 28px; border-bottom: 1px solid var(--border-dim);
+            z-index: 105;
+        }
+        .tab-btn {
+            background: #0c150c; border: 1px solid var(--border-dim); padding: 8px 28px;
+            border-radius: 40px; font-weight: 700; color: var(--text-muted); cursor: pointer;
+        }
+        .tab-btn.active { background: #00ff88; color: #020502; border-color: #00ff88; }
+        .tab-btn i { margin-right: 8px; }
+
+        /* Main containers */
+        .main-view { position: fixed; top: 126px; left: 0; right: 0; bottom: 200px; padding: 12px; }
+        .chart-panel, .aviator-panel { width: 100%; height: 100%; background: #0a100a; border-radius: 28px; border: 1px solid var(--border-dim); overflow: hidden; display: none; }
+        .active-game { display: block; }
+        #tv_chart { width: 100%; height: 100%; }
+
+        /* Aviator Styles */
+        .aviator-panel { display: flex; flex-direction: column; background: linear-gradient(145deg, #081008, #030603); }
+        .crash-graph-area { flex: 3; position: relative; margin: 16px; border-radius: 24px; background: #030603; border: 2px solid #00ff88; }
+        #crashCanvas { width: 100%; height: 100%; display: block; border-radius: 20px; }
+        .live-multiplier {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 68px; font-weight: 900; font-family: monospace; color: #00ff88;
+            background: rgba(0, 10, 0, 0.85); backdrop-filter: blur(12px); padding: 16px 40px;
+            border-radius: 80px; border: 1px solid #00ff88; white-space: nowrap; pointer-events: none;
+        }
+        .betting-timer { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000c00cc; padding: 8px 22px; border-radius: 60px; color: #00ff88; border: 1px solid #00ff88; }
+        .crash-controls { flex: 1; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 12px 24px; background: #0c120c; border-top: 1px solid var(--border-dim); }
+        .bet-box { background: #071007; border-radius: 20px; padding: 8px 18px; border: 1px solid var(--border-dim); }
+        .bet-box label { font-size: 11px; color: var(--text-muted); }
+        .bet-box input { background: transparent; border: none; font-size: 26px; font-weight: 700; color: #00ff88; width: 160px; outline: none; }
+        .crash-btn { background: linear-gradient(145deg, #00ff88, #009955); border: none; padding: 12px 40px; border-radius: 60px; font-weight: 800; font-size: 20px; color: #020502; cursor: pointer; }
+        .cashout-btn { background: linear-gradient(145deg, #0ecb81, #08a064); }
+
+        /* Trade Dock */
+        .trade-dock { position: fixed; bottom: 0; left: 0; right: 0; background: #0b120b; border-top: 1px solid var(--border-dim); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; z-index: 100; height: 190px; transition: transform 0.25s; }
+        .trade-dock.hidden { transform: translateY(100%); pointer-events: none; }
+        .dock-row { display: flex; gap: 18px; }
+        .input-group { flex: 1; background: #071007; border-radius: 16px; padding: 8px 16px; border: 1px solid var(--border-dim); }
+        .input-group label { font-size: 11px; color: var(--text-muted); }
+        .input-group input, .input-group select { background: transparent; border: none; color: #e0e0e0; width: 100%; font-size: 18px; outline: none; }
+        .call-btn { background: #0ecb81; flex: 1; height: 56px; border-radius: 24px; font-weight: 800; font-size: 22px; border: none; color: white; cursor: pointer; }
+        .put-btn { background: #f6465d; flex: 1; height: 56px; border-radius: 24px; font-weight: 800; font-size: 22px; border: none; color: white; cursor: pointer; }
+
+        /* Right Sidebar Menu */
+        .right-sidebar { position: fixed; top: 0; right: -320px; width: 300px; height: 100vh; background: #0a100aee; backdrop-filter: blur(16px); border-left: 2px solid #00ff88; z-index: 1000; transition: right 0.25s ease; padding: 24px 12px; overflow-y: auto; }
+        .right-sidebar.open { right: 0; }
+        .sidebar-item { padding: 14px 18px; display: flex; align-items: center; gap: 14px; color: var(--text-muted); font-weight: 600; cursor: pointer; border-radius: 14px; margin: 6px 10px; }
+        .sidebar-item:hover { background: #1a2a1a; color: #00ff88; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 990; display: none; }
+        .sidebar-overlay.show { display: block; }
+
+        /* Toast & Result */
+        .toast-msg { position: fixed; bottom: 220px; left: 50%; transform: translateX(-50%); background: #00ff88; color: #020502; font-weight: bold; padding: 12px 28px; border-radius: 60px; z-index: 3000; animation: fadeOut 2.8s forwards; }
+        @keyframes fadeOut { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+        .result-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.96); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; visibility: hidden; transition: 0.2s; }
+        .result-overlay.show { opacity: 1; visibility: visible; }
+        .result-content { font-size: 70px; font-weight: 900; text-align: center; }
+
+        /* Admin Panel Specific Styles */
+        .admin-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 16px; margin-bottom: 24px; }
+        .admin-stat-card { background: #071007; border-radius: 20px; padding: 16px; text-align: center; border: 1px solid var(--border-dim); }
+        .admin-stat-card h4 { color: var(--text-muted); font-size: 13px; margin-bottom: 8px; }
+        .admin-stat-card .stat-number { font-size: 28px; font-weight: 800; color: #00ff88; }
+        .admin-section { background: #0a100a; border-radius: 20px; padding: 20px; margin-bottom: 24px; border: 1px solid var(--border-dim); }
+        .admin-section h3 { color: #00ff88; margin-bottom: 16px; font-size: 20px; border-left: 4px solid #00ff88; padding-left: 12px; }
+        .admin-table { width: 100%; border-collapse: collapse; }
+        .admin-table th, .admin-table td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--border-dim); color: var(--text-light); }
+        .admin-table th { color: #00ff88; font-weight: 600; }
+        .admin-badge { background: #ffd96620; color: #ffd966; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+        .action-btn { background: #00ff8822; border: 1px solid #00ff88; color: #00ff88; padding: 6px 14px; border-radius: 30px; cursor: pointer; font-size: 12px; margin: 0 4px; }
+        .action-btn.danger { border-color: #f6465d; color: #f6465d; }
+        .action-btn:hover { background: #00ff8844; }
+        .settings-row { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; align-items: flex-end; }
+        .settings-field { flex: 1; min-width: 140px; }
+        .settings-field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+        .settings-field input { width: 100%; background: #071007; border: 1px solid var(--border-dim); padding: 10px; border-radius: 12px; color: white; }
+        .modal-card { max-width: 700px; width: 95%; max-height: 85vh; overflow-y: auto; }
+        .close-x { float: right; font-size: 24px; cursor: pointer; color: var(--text-muted); }
+        #activeTradesContainer { position: fixed; top: 140px; right: 18px; z-index: 200; width: 260px; }
+        .trade-card { background: #0b140b; padding: 12px; border-radius: 18px; margin-bottom: 10px; border-left: 4px solid #00ff88; display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+    <div class="top-header">
+        <div class="logo-wrap"><div class="earn-badge">E↑</div><div class="logo-text">EARN<span style="color:#fff;">TRADING</span></div></div>
+        <div style="display: flex; align-items: center; gap: 16px;">
+            <div class="balance-pill" id="globalBalance">NPR 0.00</div>
+            <div class="user-pill" id="userInfoBtn"><img id="userAvatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-img"><span id="userNameDisplay">Guest</span></div>
+            <div class="menu-icon" id="menuToggleBtn"><i class="fas fa-bars"></i></div>
+        </div>
+    </div>
+
+    <div class="game-tabs">
+        <div class="tab-btn active" data-game="binary"><i class="fas fa-chart-line"></i> Binary</div>
+        <div class="tab-btn" data-game="aviator"><i class="fas fa-plane"></i> Aviator Crash</div>
+    </div>
+
+    <div class="main-view">
+        <div id="binaryGame" class="chart-panel active-game"><div id="tv_chart"></div></div>
+        <div id="aviatorGame" class="aviator-panel">
+            <div class="crash-graph-area"><canvas id="crashCanvas"></canvas><div class="live-multiplier" id="liveMultiplier">1.00x</div><div class="betting-timer" id="bettingTimer">⏳ BETTING: 15s</div></div>
+            <div class="crash-controls"><div class="bet-box"><label>💰 BET (NPR)</label><input type="number" id="crashBetAmount" value="500" min="300" step="100"></div><button class="crash-btn" id="placeCrashBetBtn">🚀 PLACE BET</button><button class="crash-btn cashout-btn" id="cashoutCrashBtn" style="display: none;">💸 CASHOUT</button><div class="crash-status" id="crashStatusText">✈️ READY</div></div>
+        </div>
+    </div>
+
+    <div id="activeTradesContainer"></div>
+    <div class="trade-dock" id="tradeDock"><div class="dock-row"><div class="input-group"><label>Duration</label><select id="tradeDuration"><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="1800">30 min</option><option value="3600">1 Hour</option></select></div><div class="input-group"><label>Amount (NPR)</label><input type="number" id="tradeAmount" value="500" min="300" max="10000" step="100"></div></div><div class="dock-row"><button class="call-btn" id="callTradeBtn">📈 CALL</button><button class="put-btn" id="putTradeBtn">📉 PUT</button></div></div>
+
+    <div class="result-overlay" id="resultOverlay"><div class="result-content" id="resultContent"></div></div>
+    <div class="right-sidebar" id="sideMenu"><div class="sidebar-header" style="display:flex; justify-content:space-between;"><h2 style="color:#00ff88;"><i class="fas fa-bolt"></i> Menu</h2><i class="fas fa-times" style="font-size:24px; cursor:pointer;" id="closeSidebarBtn"></i></div><div id="sidebarMenuItems"></div></div>
+    <div class="sidebar-overlay" id="sideOverlay"></div>
+    <div class="modal-generic" id="globalModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.96); display:none; align-items:center; justify-content:center; z-index:2001;"><div class="modal-card" id="modalInner" style="background:#0c140c; border-radius:32px; padding:24px; border:1px solid #00ff88;"></div></div>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyCNt94Sr7tvtY6bLQcYCYeRb_cTcah7fE4", authDomain: "earning-website-644a7.firebaseapp.com", databaseURL: "https://earning-website-644a7-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "earning-website-644a7", storageBucket: "earning-website-644a7.firebasestorage.app", appId: "1:20748471330:web:5e8d18499679ecb3d04e7b" };
+        firebase.initializeApp(firebaseConfig); const auth = firebase.auth(); const db = firebase.database();
+        let currentUserObj = null, userBalance = 0, isAdmin = false, minTrade = 300, maxTrade = 10000, minDeposit = 100, maxDeposit = 100000, minWithdraw = 200, maxWithdraw = 50000, qrUrl = '';
+        let activeTradeIntervals = {}, tradeTimeouts = {};
+        // Aviator vars
+        let aviatorIntervalId = null, betIntervalId = null, isBettingOpen = true, bettingSecs = 15, demoFlightInterval = null;
+        let currentMulti = 1.0, crashTarget = 1.0, activeRealBet = false, hasCashedOut = false, currentBetValue = 0;
+        let canvasElem, ctx;
+
+        function showToast(msg) { const t = document.createElement('div'); t.className = 'toast-msg'; t.innerText = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+        function closeModal() { document.getElementById('globalModal').style.display = 'none'; }
+        function toggleSidebar(force) { const sb = document.getElementById('sideMenu'), ov = document.getElementById('sideOverlay'); if (force === false) { sb.classList.remove('open'); ov.classList.remove('show'); } else { sb.classList.toggle('open'); ov.classList.toggle('show'); } }
+
+        db.ref('adminSettings').on('value', snap => { if (snap.exists()) { let s = snap.val(); minTrade = Math.max(300, s.minTrade || 300); maxTrade = s.maxTrade || 10000; minDeposit = s.minDeposit || 100; maxDeposit = s.maxDeposit || 100000; minWithdraw = s.minWithdraw || 200; maxWithdraw = s.maxWithdraw || 50000; qrUrl = s.qrImage || ''; document.getElementById('tradeAmount').min = minTrade; document.getElementById('tradeAmount').max = maxTrade; document.getElementById('crashBetAmount').min = minTrade; document.getElementById('crashBetAmount').max = maxTrade; } });
+
+        async function updateUserBalance(uid) { const snap = await db.ref(`users/${uid}/balance`).once('value'); userBalance = snap.val() || 0; document.getElementById('globalBalance').innerHTML = `NPR ${userBalance.toFixed(2)}`; }
+        auth.onAuthStateChanged(async (user) => {
+            currentUserObj = user;
+            if (user) {
+                const userSnap = await db.ref(`users/${user.uid}`).once('value');
+                if (!userSnap.exists()) await db.ref(`users/${user.uid}`).set({ balance: 1000, tradeCount: 0, lossCount: 0, name: user.displayName || user.email?.split('@')[0] || 'Trader', profilePic: user.photoURL || '', createdAt: Date.now() });
+                db.ref(`users/${user.uid}`).on('value', sn => { if (sn.exists()) { let d = sn.val(); userBalance = d.balance || 0; document.getElementById('globalBalance').innerHTML = `NPR ${userBalance.toFixed(2)}`; document.getElementById('userNameDisplay').innerText = d.name || 'Trader'; if (d.profilePic) document.getElementById('userAvatar').src = d.profilePic; } });
+                const adminCheck = await db.ref(`admins/${user.uid}`).once('value');
+                isAdmin = adminCheck.exists();
+                renderSidebarMenu();
+            } else { currentUserObj = null; userBalance = 0; isAdmin = false; renderSidebarMenu(); document.getElementById('globalBalance').innerHTML = 'NPR 0.00'; document.getElementById('userNameDisplay').innerText = 'Guest'; document.getElementById('userAvatar').src = 'https://cdn-icons-png.flaticon.com/512/149/149071.png'; }
+        });
+
+        function renderSidebarMenu() {
+            const menuDiv = document.getElementById('sidebarMenuItems'); if (!menuDiv) return;
+            let items = [{ icon: 'fa-user', label: 'Profile', action: 'profile' }, { icon: 'fa-arrow-down', label: 'Deposit', action: 'deposit' }, { icon: 'fa-arrow-up', label: 'Withdraw', action: 'withdraw' }, { icon: 'fa-gift', label: 'Referral', action: 'referral' }, { icon: 'fa-history', label: 'Transactions', action: 'history' }, { icon: 'fa-chart-line', label: 'Trade History', action: 'tradeHistory' }];
+            if (isAdmin) items.push({ icon: 'fa-crown', label: '⚡ ADMIN PANEL', action: 'admin' });
+            items.push({ icon: 'fa-sign-out-alt', label: 'Logout', action: 'logout' });
+            menuDiv.innerHTML = items.map(it => `<div class="sidebar-item" data-action="${it.action}"><i class="fas ${it.icon}"></i> ${it.label}</div>`).join('');
+            document.querySelectorAll('.sidebar-item[data-action]').forEach(el => { el.addEventListener('click', () => { toggleSidebar(false); handleMenuAction(el.dataset.action); }); });
+        }
+        function handleMenuAction(action) { if (action === 'logout') { if (auth.currentUser) auth.signOut(); closeModal(); } else if (action === 'profile') openProfileModal(); else if (action === 'deposit') openDepositModal(); else if (action === 'withdraw') openWithdrawModal(); else if (action === 'referral') openReferralModal(); else if (action === 'history') openHistoryModal(); else if (action === 'tradeHistory') openTradeHistoryModal(); else if (action === 'admin' && isAdmin) openAdminPanelFull(); }
+        function openProfileModal() { if (!currentUserObj) { openAuthModal(); return; } openModalContent(`<div><span class="close-x" onclick="closeModal()">✕</span><h2 style="color:#00ff88;">👤 Profile</h2><img src="${document.getElementById('userAvatar').src}" style="width:80px;border-radius:50%;border:2px solid #00ff88;"><p><strong>${document.getElementById('userNameDisplay').innerText}</strong><br>${currentUserObj.email}<br>Balance: NPR ${userBalance.toFixed(2)}<br>Min trade: ${minTrade} NPR</p></div>`); }
+        function openAuthModal() { openModalContent(`<div><span class="close-x" onclick="closeModal()">✕</span><h2 style="color:#00ff88;">Login / Signup</h2><button class="call-btn" style="margin:12px 0;" onclick="googleAuth()">🚀 Google Login</button><input id="authEmail" class="input-group" style="width:100%; margin:8px 0;" placeholder="Email"><input id="authPass" type="password" class="input-group" style="width:100%;" placeholder="Password"><button class="put-btn" style="margin-top:12px;" onclick="emailSignUp()">Sign Up</button><button class="call-btn" style="margin-top:8px;" onclick="emailLogin()">Login</button></div>`); }
+        window.googleAuth = () => { auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); closeModal(); };
+        window.emailSignUp = async () => { let e = document.getElementById('authEmail')?.value, p = document.getElementById('authPass')?.value; if (e && p) await auth.createUserWithEmailAndPassword(e, p); closeModal(); };
+        window.emailLogin = async () => { let e = document.getElementById('authEmail')?.value, p = document.getElementById('authPass')?.value; if (e && p) await auth.signInWithEmailAndPassword(e, p); closeModal(); };
+        async function openDepositModal() { if (!currentUserObj) { openAuthModal(); return; } openModalContent(`<div><span class="close-x" onclick="closeModal()">✕</span><h2>💰 Deposit</h2><div style="background:#fff;border-radius:12px;margin:12px 0;"><img src="${qrUrl || 'https://placehold.co/180x180/0a1a0a/00ff88?text=QR'}" style="width:160px;display:block;margin:auto;"></div><input id="depAmt" type="number" placeholder="Amount (NPR)" class="input-group" style="width:100%"><input id="txnIdDep" placeholder="Transaction ID" class="input-group" style="width:100%"><button class="call-btn" onclick="submitDepositReq()">Submit</button></div>`); }
+        window.submitDepositReq = async () => { let amt = parseFloat(document.getElementById('depAmt')?.value), txn = document.getElementById('txnIdDep')?.value; if (!amt || amt < minDeposit || amt > maxDeposit) return showToast(`Deposit range ${minDeposit}-${maxDeposit}`); if (!txn) return showToast("Enter TXN ID"); await db.ref('depositRequests').push({ uid: currentUserObj.uid, amount: amt, txInfo: txn, status: 'pending', timestamp: Date.now() }); showToast("Deposit request sent"); closeModal(); };
+        async function openWithdrawModal() { if (!currentUserObj) { openAuthModal(); return; } openModalContent(`<div><span class="close-x" onclick="closeModal()">✕</span><h2>💸 Withdraw</h2><p>Balance: NPR ${userBalance.toFixed(2)}</p><input id="wdAmount" placeholder="Amount" class="input-group"><input id="esewaId" placeholder="Esewa Number" class="input-group"><button class="call-btn" onclick="requestWithdraw()">Withdraw</button></div>`); }
+        window.requestWithdraw = async () => { let amt = parseFloat(document.getElementById('wdAmount')?.value), esewa = document.getElementById('esewaId')?.value; if (!amt || amt < minWithdraw || amt > maxWithdraw || amt > userBalance) return showToast("Invalid amount"); if (!esewa) return showToast("Esewa required"); await db.ref('withdrawRequests').push({ uid: currentUserObj.uid, amount: amt, esewa: esewa, status: 'pending', timestamp: Date.now() }); showToast("Withdraw request submitted"); closeModal(); };
+        function openReferralModal() { if (!currentUserObj) { openAuthModal(); return; } openModalContent(`<div><span class="close-x" onclick="closeModal()">✕</span><h2>🔗 Referral</h2><p>Earn 20% commission!</p><div style="background:#071007;padding:12px;border-radius:12px;">${window.location.origin}?ref=${currentUserObj.uid}</div></div>`); }
+        async function openHistoryModal() { if (!currentUserObj) return; let dep = await db.ref('depositRequests').orderByChild('uid').equalTo(currentUserObj.uid).once('value'); let wit = await db.ref('withdrawRequests').orderByChild('uid').equalTo(currentUserObj.uid).once('value'); let html = '<div><span class="close-x" onclick="closeModal()">✕</span><h2>📋 Transactions</h2>'; dep.forEach(c => { let d = c.val(); html += `<div class="trade-card">Deposit ${d.amount} NPR - ${d.status}</div>`; }); wit.forEach(c => { let w = c.val(); html += `<div class="trade-card">Withdraw ${w.amount} NPR - ${w.status}</div>`; }); html += '</div>'; openModalContent(html); }
+        async function openTradeHistoryModal() { if (!currentUserObj) return; let snap = await db.ref('tradeHistory').orderByChild('uid').equalTo(currentUserObj.uid).limitToLast(30).once('value'); let trades = []; snap.forEach(c => trades.push(c.val())); let html = '<div><span class="close-x" onclick="closeModal()">✕</span><h2>📊 Trade History</h2>'; trades.reverse().forEach(t => { html += `<div class="trade-card">${t.type || 'BINARY'} ${t.amount} NPR - ${t.result === 'win' ? '✅ WIN' : '❌ LOSS'}</div>`; }); html += '</div>'; openModalContent(html); }
+
+        // =============== FULL ADMIN PANEL ===============
+        async function openAdminPanelFull() {
+            if (!isAdmin) { showToast("Admin access only"); return; }
+            // Fetch stats
+            const usersSnap = await db.ref('users').once('value');
+            const users = usersSnap.val() || {};
+            const totalUsers = Object.keys(users).length;
+            let totalBalance = 0; Object.values(users).forEach(u => totalBalance += (u.balance || 0));
+            const pendingDep = await db.ref('depositRequests').orderByChild('status').equalTo('pending').once('value');
+            const pendingWith = await db.ref('withdrawRequests').orderByChild('status').equalTo('pending').once('value');
+            const html = `<div><span class="close-x" onclick="closeModal()">✕</span>
+                <h2 style="color:#ffd966; margin-bottom:20px;"><i class="fas fa-crown"></i> ADMIN COMMAND CENTER</h2>
+                <div class="admin-stats-grid">
+                    <div class="admin-stat-card"><h4>👥 Total Users</h4><div class="stat-number">${totalUsers}</div></div>
+                    <div class="admin-stat-card"><h4>💰 Total Platform Balance</h4><div class="stat-number">NPR ${totalBalance.toFixed(2)}</div></div>
+                    <div class="admin-stat-card"><h4>⏳ Pending Deposits</h4><div class="stat-number">${pendingDep.size}</div></div>
+                    <div class="admin-stat-card"><h4>⏳ Pending Withdrawals</h4><div class="stat-number">${pendingWith.size}</div></div>
+                </div>
+                <div class="admin-section"><h3>⚙️ System Settings</h3><div class="settings-row"><div class="settings-field"><label>Min Trade (NPR)</label><input id="setMinTrade" value="${minTrade}"></div><div class="settings-field"><label>Max Trade (NPR)</label><input id="setMaxTrade" value="${maxTrade}"></div><div class="settings-field"><label>Min Deposit</label><input id="setMinDep" value="${minDeposit}"></div><div class="settings-field"><label>Max Deposit</label><input id="setMaxDep" value="${maxDeposit}"></div><div class="settings-field"><label>Min Withdraw</label><input id="setMinWd" value="${minWithdraw}"></div><div class="settings-field"><label>Max Withdraw</label><input id="setMaxWd" value="${maxWithdraw}"></div><div class="settings-field"><label>QR Image URL</label><input id="setQrUrl" value="${qrUrl}" style="width:200px;"></div></div><button class="action-btn" onclick="saveSystemSettings()">💾 Save All Settings</button></div>
+                <div class="admin-section"><h3>📥 Pending Deposits</h3><div id="adminPendingDepList">Loading...</div></div>
+                <div class="admin-section"><h3>📤 Pending Withdrawals</h3><div id="adminPendingWdList">Loading...</div></div>
+                <div class="admin-section"><h3>👑 Manage Users (Balance / Block)</h3><input type="text" id="searchUserInput" placeholder="User UID or Email" class="input-group" style="width:100%; margin-bottom:12px;"><button class="action-btn" onclick="searchAndManageUser()">🔍 Search User</button><div id="userManageResult"></div></div>
+                <div class="admin-section"><h3>📜 All Users List</h3><div style="max-height: 300px; overflow-y: auto;"><table class="admin-table" id="allUsersTable"><thead><tr><th>UID</th><th>Balance</th><th>Action</th></tr></thead><tbody id="usersTableBody"></tbody></table></div></div>
+            </div>`;
+            openModalContent(html);
+            loadPendingAdminLists();
+            loadAllUsersTable();
+        }
+        async function loadPendingAdminLists() {
+            const depSnap = await db.ref('depositRequests').orderByChild('status').equalTo('pending').once('value');
+            let depHtml = '<table class="admin-table"><tr><th>User</th><th>Amount</th><th>Txn</th><th>Action</th></tr>';
+            depSnap.forEach(c => { let d = c.val(); depHtml += `<tr><td>${d.uid.slice(0,12)}..</td><td>NPR ${d.amount}</td><td>${d.txInfo || '-'}</td><td><button class="action-btn" onclick="approveDepositAdmin('${c.key}',${d.amount},'${d.uid}')">✅ Approve</button> <button class="action-btn danger" onclick="rejectRequestAdmin('${c.key}','depositRequests')">❌ Reject</button></td></tr>`; });
+            depHtml += '</table>';
+            document.getElementById('adminPendingDepList') && (document.getElementById('adminPendingDepList').innerHTML = depHtml || '<p>None</p>');
+            const witSnap = await db.ref('withdrawRequests').orderByChild('status').equalTo('pending').once('value');
+            let witHtml = '<table class="admin-table"><tr><th>User</th><th>Amount</th><th>Esewa</th><th>Action</th></tr>';
+            witSnap.forEach(c => { let w = c.val(); witHtml += `<tr><td>${w.uid.slice(0,12)}..</td><td>NPR ${w.amount}</td><td>${w.esewa}</td><td><button class="action-btn" onclick="approveWithdrawAdmin('${c.key}',${w.amount},'${w.uid}')">✅ Approve</button> <button class="action-btn danger" onclick="rejectRequestAdmin('${c.key}','withdrawRequests')">❌ Reject</button></td></tr>`; });
+            witHtml += '</table>';
+            document.getElementById('adminPendingWdList') && (document.getElementById('adminPendingWdList').innerHTML = witHtml);
+        }
+        window.approveDepositAdmin = async (id, amount, uid) => { await db.ref(`depositRequests/${id}`).update({ status: 'approved' }); let cur = (await db.ref(`users/${uid}/balance`).once('value')).val() || 0; await db.ref(`users/${uid}/balance`).set(cur + amount); showToast(`Approved +NPR ${amount}`); loadPendingAdminLists(); loadAllUsersTable(); };
+        window.approveWithdrawAdmin = async (id, amount, uid) => { let cur = (await db.ref(`users/${uid}/balance`).once('value')).val() || 0; if (cur < amount) { showToast("Insufficient balance"); return; } await db.ref(`users/${uid}/balance`).set(cur - amount); await db.ref(`withdrawRequests/${id}`).update({ status: 'approved' }); showToast(`Withdraw approved -NPR ${amount}`); loadPendingAdminLists(); loadAllUsersTable(); };
+        window.rejectRequestAdmin = async (id, path) => { await db.ref(`${path}/${id}`).update({ status: 'rejected' }); showToast("Request rejected"); loadPendingAdminLists(); };
+        window.saveSystemSettings = async () => { await db.ref('adminSettings').set({ minTrade: parseInt(document.getElementById('setMinTrade').value), maxTrade: parseInt(document.getElementById('setMaxTrade').value), minDeposit: parseInt(document.getElementById('setMinDep').value), maxDeposit: parseInt(document.getElementById('setMaxDep').value), minWithdraw: parseInt(document.getElementById('setMinWd').value), maxWithdraw: parseInt(document.getElementById('setMaxWd').value), qrImage: document.getElementById('setQrUrl').value }); showToast("Settings saved!"); };
+        async function loadAllUsersTable() { const users = await db.ref('users').once('value'); let html = ''; users.forEach(child => { let u = child.val(); html += `<tr><td>${child.key.slice(0,12)}..</td><td>NPR ${(u.balance || 0).toFixed(2)}</td><td><button class="action-btn" onclick="adjustUserBalance('${child.key}')">💰 Adjust</button> <button class="action-btn danger" onclick="toggleBlockUser('${child.key}', ${u.isBlocked || false})">${u.isBlocked ? '🔓 Unblock' : '🚫 Block'}</button></td></tr>`; }); document.getElementById('usersTableBody') && (document.getElementById('usersTableBody').innerHTML = html); }
+        window.adjustUserBalance = async (uid) => { let newAmt = prompt("Enter new balance amount (NPR):"); if (newAmt !== null && !isNaN(parseFloat(newAmt))) { await db.ref(`users/${uid}/balance`).set(parseFloat(newAmt)); showToast(`Balance updated for ${uid.slice(0,8)}`); loadAllUsersTable(); } };
+        window.toggleBlockUser = async (uid, current) => { await db.ref(`users/${uid}/isBlocked`).set(!current); showToast(!current ? "User blocked" : "User unblocked"); loadAllUsersTable(); };
+        window.searchAndManageUser = async () => { let query = document.getElementById('searchUserInput')?.value; if (!query) return; let users = await db.ref('users').once('value'); let found = null; users.forEach(child => { if (child.key.includes(query) || (child.val().email && child.val().email.includes(query))) found = child; }); if (found) { let u = found.val(); document.getElementById('userManageResult').innerHTML = `<div class="admin-stat-card"><strong>UID:</strong> ${found.key}<br><strong>Balance:</strong> NPR ${(u.balance || 0).toFixed(2)}<br><strong>Blocked:</strong> ${u.isBlocked ? 'Yes' : 'No'}<br><button class="action-btn" onclick="adjustUserBalance('${found.key}')">Edit Balance</button> <button class="action-btn danger" onclick="toggleBlockUser('${found.key}', ${u.isBlocked || false})">${u.isBlocked ? 'Unblock' : 'Block'}</button></div>`; } else { document.getElementById('userManageResult').innerHTML = '<p>User not found</p>'; } };
+        function openModalContent(html) { const modal = document.getElementById('globalModal'); const inner = document.getElementById('modalInner'); inner.innerHTML = html; modal.style.display = 'flex'; }
+
+        // Binary Trading Logic
+        function createTrade(direction) { if (!currentUserObj) { openAuthModal(); return; } let amount = parseFloat(document.getElementById('tradeAmount').value); let durationSec = parseInt(document.getElementById('tradeDuration').value); if (amount < minTrade || amount > maxTrade || amount > userBalance) return showToast(`Min ${minTrade} NPR / Insufficient`); db.ref(`users/${currentUserObj.uid}/balance`).set(userBalance - amount); let tradeId = 'tr_' + Date.now(); let cardDiv = document.createElement('div'); cardDiv.id = tradeId; cardDiv.className = 'trade-card'; cardDiv.innerHTML = `<span>${direction} ${amount} NPR</span><span id="timer_${tradeId}">${Math.floor(durationSec / 60)}:${durationSec % 60}</span>`; document.getElementById('activeTradesContainer').appendChild(cardDiv); let timeLeft = durationSec; let interval = setInterval(() => { timeLeft--; let m = Math.floor(timeLeft / 60), s = timeLeft % 60; let el = document.getElementById(`timer_${tradeId}`); if (el) el.innerText = `${m}:${s < 10 ? '0' + s : s}`; if (timeLeft <= 0) clearInterval(interval); }, 1000); let timeout = setTimeout(async () => { clearInterval(interval); document.getElementById(tradeId)?.remove(); let win = Math.random() > 0.42; let profit = amount * 1.85; let newBal = (await db.ref(`users/${currentUserObj.uid}/balance`).once('value')).val() || 0; if (win) await db.ref(`users/${currentUserObj.uid}/balance`).set(newBal + profit); else await db.ref(`users/${currentUserObj.uid}/lossCount`).once('value', ls => db.ref(`users/${currentUserObj.uid}/lossCount`).set((ls.val() || 0) + 1)); await db.ref(`users/${currentUserObj.uid}/tradeCount`).once('value', ts => db.ref(`users/${currentUserObj.uid}/tradeCount`).set((ts.val() || 0) + 1)); db.ref('tradeHistory').push({ uid: currentUserObj.uid, type: direction, amount: amount, result: win ? 'win' : 'loss', timestamp: Date.now() }); let overlay = document.getElementById('resultOverlay'); document.getElementById('resultContent').innerHTML = win ? `<div style="color:#0ecb81;">PROFIT +${profit.toFixed(2)} NPR</div>` : `<div style="color:#f6465d;">LOSS -${amount.toFixed(2)} NPR</div>`; overlay.classList.add('show'); setTimeout(() => overlay.classList.remove('show'), 2800); }, durationSec * 1000); activeTradeIntervals[tradeId] = interval; tradeTimeouts[tradeId] = timeout; }
+        document.getElementById('callTradeBtn').onclick = () => createTrade('CALL'); document.getElementById('putTradeBtn').onclick = () => createTrade('PUT');
+
+        // AVIATOR engine (simplified but functional)
+        function initCanvasResize() { if (canvasElem) { canvasElem.width = canvasElem.clientWidth; canvasElem.height = canvasElem.clientHeight; drawStaticBg(); } }
+        function drawStaticBg() { if (!ctx) return; ctx.fillStyle = '#030603'; ctx.fillRect(0, 0, canvasElem.width, canvasElem.height); }
+        function drawCurve(mult, prog) { if (!ctx) return; drawStaticBg(); ctx.beginPath(); ctx.strokeStyle = '#00ff88'; ctx.lineWidth = 3; for (let i = 0; i <= 100; i++) { let t = i / 100, yVal = 1 + (Math.min(mult, 12) - 1) * t, x = 40 + (canvasElem.width - 100) * t, y = canvasElem.height - 70 - (Math.min(yVal, 9) / 9) * (canvasElem.height - 110); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); let planeX = 40 + (canvasElem.width - 100) * Math.min(prog, 0.96), curveY = canvasElem.height - 70 - (Math.min(Math.min(mult, 10), 10) / 10) * (canvasElem.height - 110); ctx.fillStyle = '#00ff88'; ctx.beginPath(); ctx.moveTo(planeX, curveY - 10); ctx.lineTo(planeX + 18, curveY - 5); ctx.lineTo(planeX + 18, curveY + 5); ctx.lineTo(planeX, curveY + 10); ctx.fill(); ctx.fillStyle = 'white'; ctx.fillText(mult.toFixed(2) + 'x', planeX + 20, curveY - 8); }
+        function startBettingRound() { if (betIntervalId) clearInterval(betIntervalId); isBettingOpen = true; bettingSecs = 15; let timerDiv = document.getElementById('bettingTimer'); timerDiv.style.display = 'block'; document.getElementById('placeCrashBetBtn').disabled = false; document.getElementById('crashStatusText').innerHTML = '💰 BETTING PERIOD (15s)'; drawCurve(1.0, 0); document.getElementById('liveMultiplier').innerText = '1.00x'; betIntervalId = setInterval(() => { bettingSecs--; timerDiv.innerText = `⏳ BETTING: ${bettingSecs}s`; if (bettingSecs <= 0) { clearInterval(betIntervalId); betIntervalId = null; isBettingOpen = false; timerDiv.style.display = 'none'; document.getElementById('placeCrashBetBtn').disabled = true; document.getElementById('crashStatusText').innerHTML = '✈️ DEMO FLIGHT'; startDemoFlight(); } }, 1000); }
+        function startDemoFlight() { if (demoFlightInterval) clearInterval(demoFlightInterval); let multi = 1.0; let crashValue = Math.random() < 0.65 ? 1.2 + Math.random() * 2.5 : 3.2 + Math.random() * 12; let step = setInterval(() => { multi += 0.02 + Math.random() * 0.045; let prog = Math.min((multi - 1) / 10, 0.94); drawCurve(multi, prog); document.getElementById('liveMultiplier').innerText = multi.toFixed(2) + 'x'; if (multi >= crashValue) { clearInterval(step); demoFlightInterval = null; drawCurve(1.0, 0); document.getElementById('liveMultiplier').innerText = '1.00x'; document.getElementById('crashStatusText').innerHTML = `💥 DEMO CRASH ${crashValue.toFixed(2)}x`; setTimeout(() => { startBettingRound(); }, 2000); } }, 85); demoFlightInterval = step; }
+        async function startRealAviator() { if (!currentUserObj) { openAuthModal(); return; } if (!isBettingOpen) return showToast("Betting period closed"); let bet = parseFloat(document.getElementById('crashBetAmount').value); if (bet < minTrade || bet > maxTrade || bet > userBalance) return showToast(`Invalid bet`); if (demoFlightInterval) clearInterval(demoFlightInterval); if (betIntervalId) clearInterval(betIntervalId); isBettingOpen = false; document.getElementById('bettingTimer').style.display = 'none'; await db.ref(`users/${currentUserObj.uid}/balance`).set(userBalance - bet); userBalance -= bet; document.getElementById('globalBalance').innerHTML = `NPR ${userBalance.toFixed(2)}`; currentBetValue = bet; activeRealBet = true; hasCashedOut = false; currentMulti = 1.0; crashTarget = Math.random() < 0.85 ? 1.01 + Math.random() * 0.4 : 1.9 + Math.random() * 15; document.getElementById('liveMultiplier').innerText = '1.00x'; document.getElementById('placeCrashBetBtn').style.display = 'none'; document.getElementById('cashoutCrashBtn').style.display = 'flex'; document.getElementById('crashStatusText').innerHTML = '✈️ REAL BET FLYING!'; drawCurve(1.0, 0); if (aviatorIntervalId) clearInterval(aviatorIntervalId); aviatorIntervalId = setInterval(() => { if (!activeRealBet) return; currentMulti += 0.02 + Math.random() * 0.05; let prog = Math.min((currentMulti - 1) / 12, 0.94); drawCurve(currentMulti, prog); document.getElementById('liveMultiplier').innerText = currentMulti.toFixed(2) + 'x'; if (currentMulti >= crashTarget) { clearInterval(aviatorIntervalId); activeRealBet = false; document.getElementById('cashoutCrashBtn').style.display = 'none'; document.getElementById('placeCrashBetBtn').style.display = 'flex'; document.getElementById('crashStatusText').innerHTML = `💥 CRASH LOSS ${currentBetValue} NPR`; db.ref('tradeHistory').push({ uid: currentUserObj.uid, type: 'AVIATOR', amount: currentBetValue, result: 'loss', timestamp: Date.now() }); document.getElementById('resultContent').innerHTML = `<div style="color:#f6465d;">LOSS -${currentBetValue}</div>`; document.getElementById('resultOverlay').classList.add('show'); setTimeout(() => document.getElementById('resultOverlay').classList.remove('show'), 2500); startBettingRound(); } }, 80); }
+        async function cashoutAviator() { if (!activeRealBet || hasCashedOut) return; if (currentMulti <= 1.05) return showToast("Multiplier too low"); clearInterval(aviatorIntervalId); activeRealBet = false; hasCashedOut = true; let winAmount = currentBetValue * currentMulti; let newBal = (await db.ref(`users/${currentUserObj.uid}/balance`).once('value')).val() || 0; await db.ref(`users/${currentUserObj.uid}/balance`).set(newBal + winAmount); userBalance += winAmount; document.getElementById('globalBalance').innerHTML = `NPR ${userBalance.toFixed(2)}`; document.getElementById('cashoutCrashBtn').style.display = 'none'; document.getElementById('placeCrashBetBtn').style.display = 'flex'; document.getElementById('crashStatusText').innerHTML = `🏆 CASHOUT! +${winAmount.toFixed(2)} NPR`; db.ref('tradeHistory').push({ uid: currentUserObj.uid, type: 'AVIATOR', amount: currentBetValue, result: 'win', profit: winAmount, timestamp: Date.now() }); document.getElementById('resultContent').innerHTML = `<div style="color:#0ecb81;">PROFIT +${winAmount.toFixed(2)}</div>`; document.getElementById('resultOverlay').classList.add('show'); setTimeout(() => document.getElementById('resultOverlay').classList.remove('show'), 2500); startBettingRound(); }
+        document.getElementById('placeCrashBetBtn').onclick = startRealAviator; document.getElementById('cashoutCrashBtn').onclick = cashoutAviator;
+        document.querySelectorAll('.tab-btn').forEach(btn => { btn.onclick = () => { document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); let game = btn.dataset.game; document.getElementById('binaryGame').classList.toggle('active-game', game === 'binary'); document.getElementById('aviatorGame').classList.toggle('active-game', game === 'aviator'); document.getElementById('tradeDock').classList.toggle('hidden', game === 'aviator'); if (game === 'aviator') setTimeout(() => initCanvasResize(), 50); }; });
+        new TradingView.widget({ autosize: true, symbol: "BINANCE:BTCUSDT", interval: "5", theme: "dark", container_id: "tv_chart", hide_top_toolbar: true });
+        window.addEventListener('resize', () => { if (canvasElem) initCanvasResize(); });
+        setTimeout(() => { canvasElem = document.getElementById('crashCanvas'); if (canvasElem) { ctx = canvasElem.getContext('2d'); initCanvasResize(); startBettingRound(); } }, 300);
+        document.getElementById('menuToggleBtn').onclick = () => toggleSidebar(); document.getElementById('closeSidebarBtn').onclick = () => toggleSidebar(false); document.getElementById('sideOverlay').onclick = () => toggleSidebar(false);
+    </script>
+</body>
+</html>
